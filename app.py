@@ -1,3 +1,4 @@
+import os
 import json
 import time
 from datetime import datetime
@@ -19,6 +20,36 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
+
+# ── PASSWORD PROTECTION ───────────────────────────────────────────────────────
+APP_PASSWORD = os.environ.get("APP_PASSWORD", "delta123")
+
+if "authenticated" not in st.session_state:
+    st.session_state.authenticated = False
+
+if not st.session_state.authenticated:
+    st.markdown(
+        """
+        <style>
+        .login-box {
+            max-width: 380px; margin: 10vh auto; padding: 2rem;
+            background: #161b22; border: 1px solid #30363d; border-radius: 14px;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.markdown("<div class='login-box'>", unsafe_allow_html=True)
+    st.markdown("## ⚡ Delta Algo Login")
+    pwd = st.text_input("Enter Password", type="password", key="login_pwd")
+    if st.button("Login", type="primary", use_container_width=True):
+        if pwd == APP_PASSWORD:
+            st.session_state.authenticated = True
+            st.rerun()
+        else:
+            st.error("Wrong password. Try again.")
+    st.markdown("</div>", unsafe_allow_html=True)
+    st.stop()
 
 init_db()
 start_background_engine()

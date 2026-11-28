@@ -1,9 +1,12 @@
 import sqlite3
 import json
+import os
 from datetime import datetime
 import pytz
 
-DB_PATH = "delta_paper_algo.db"
+# Railway persistent volume pe DB store karo, warna local
+_DATA_DIR = os.environ.get("RAILWAY_VOLUME_MOUNT_PATH", ".")
+DB_PATH   = os.path.join(_DATA_DIR, "delta_paper_algo.db")
 IST = pytz.timezone("Asia/Kolkata")
 
 
