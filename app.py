@@ -153,12 +153,13 @@ with col_status:
     )
 
 # ── TABS ──────────────────────────────────────────────────────────────────────
-tab_dash, tab_config, tab_chain, tab_charts, tab_history = st.tabs([
+tab_dash, tab_config, tab_chain, tab_charts, tab_history, tab_scanner = st.tabs([
     "📊 Live Dashboard",
     "⚙️ Settings",
     "⛓️ Option Chain",
     "📈 Charts",
     "📜 History",
+    "🔭 Market Scanner",
 ])
 
 
@@ -587,5 +588,195 @@ with tab_history:
             label=f"⬇️ Download CSV — {STRAT_DISPLAY[strat_filter]}",
             data=csv,
             file_name=f"delta_{strat_filter}_{now_ist.strftime('%Y%m%d')}.csv",
+            mime="text/csv",
+        )
+
+
+# ==============================================================================
+# TAB 6 — MARKET SCANNER (All Delta Coins — 24h & 7d movers)
+# ==============================================================================
+with tab_scanner:
+    st.subheader("🔭 Delta Exchange — Full Market Scanner")
+    st.caption("Live prices, 24h change & 7-day change for all coins on Delta Exchange India.")
+
+    @st.cache_data(ttl=120)
+    def load_scanner_data():
+        client   = DeltaExchangeClient(get_setting("api_key", ""), get_setting("api_secret", ""))
+        tickers  = client.get_all_spot_tickers()
+        now_ts   = int(time.time())
+
+        rows = []
+        for t in tickers:
+            sym    = t.get("symbol", "")
+            name   = t.get("description") or sym
+
+            # Live price
+            price = 0.0
+            for f in ("mark_price", "spot_price", "close"):
+                v = t.get(f)
+                if v and float(v) > 0:
+                    price = float(v)
+                    break
+
+            if price <= 0:
+                continue
+
+            # 24h change from ticker directly
+            open_24h = float(t.get("open") or t.get("open_price") or 0)
+            chg_24h  = ((price - open_24h) / open_24h * 100) if open_24h > 0 else None
+
+            # 7d candles for weekly change
+            chg_7d   = None
+            high_7d  = None
+            low_7d   = None
+            try:
+                end_ts   = now_ts
+                start_ts = now_ts - (7 * 86400)
+                candles_7d = client.get_candles(sym, resolution="1d", hours_back=7 * 24)
+                if candles_7d:
+                    open_7d = float(candles_7d[0]["open"])
+                    high_7d = max(float(c["high"]) for c in candles_7d)
+                    low_7d  = min(float(c["low"])  for c in candles_7d)
+                    chg_7d  = ((price - open_7d) / open_7d * 100) if open_7d > 0 else None
+            except Exception:
+                pass
+
+            # Volume
+            vol = float(t.get("volume") or t.get("turnover_symbol") or 0)
+
+            rows.append({
+                "Symbol":     sym,
+                "Price ($)":  round(price, 6),
+                "24h %":      round(chg_24h, 2) if chg_24h is not None else None,
+                "7d %":       round(chg_7d,  2) if chg_7d  is not None else None,
+                "7d High ($)":round(high_7d,  4) if high_7d is not None else None,
+                "7d Low ($)": round(low_7d,   4) if low_7d  is not None else None,
+                "Volume":     round(vol, 2),
+            })
+
+        return pd.DataFrame(rows)
+
+    sc_refresh, sc_info = st.columns([1, 4])
+    with sc_refresh:
+        if st.button("🔄 Refresh Scanner", use_container_width=True):
+            st.cache_data.clear()
+            st.rerun()
+    with sc_info:
+        st.caption("Data refreshes every 2 minutes automatically.")
+
+    with st.spinner("Loading all Delta Exchange coins..."):
+        df_scan = load_scanner_data()
+
+    if df_scan.empty:
+        st.warning("No data returned from Delta Exchange API.")
+    else:
+        # ── FILTERS ──────────────────────────────────────────────────────────
+        st.markdown("#### Filters")
+        f1, f2, f3, f4 = st.columns(4)
+
+        with f1:
+            direction_24h = st.selectbox(
+                "24h Direction",
+                ["All", "🟢 Gainers (Up)", "🔴 Losers (Down)"],
+                key="scan_dir_24h",
+            )
+        with f2:
+            direction_7d = st.selectbox(
+                "7d Direction",
+                ["All", "🟢 Gainers (Up)", "🔴 Losers (Down)"],
+                key="scan_dir_7d",
+            )
+        with f3:
+            min_chg_24h = st.number_input("Min 24h % move", value=0.0, step=0.5, key="scan_min24")
+        with f4:
+            min_chg_7d  = st.number_input("Min 7d % move",  value=0.0, step=1.0, key="scan_min7")
+
+        f5, f6 = st.columns(2)
+        with f5:
+            sort_by = st.selectbox(
+                "Sort By",
+                ["24h % (High→Low)", "24h % (Low→High)", "7d % (High→Low)", "7d % (Low→High)",
+                 "Price (High→Low)", "Volume (High→Low)"],
+                key="scan_sort",
+            )
+        with f6:
+            search_sym = st.text_input("Search Symbol", placeholder="e.g. BTC, ETH", key="scan_search")
+
+        # Apply filters
+        df_view = df_scan.copy()
+
+        if search_sym.strip():
+            df_view = df_view[df_view["Symbol"].str.contains(search_sym.strip().upper(), na=False)]
+
+        if direction_24h == "🟢 Gainers (Up)":
+            df_view = df_view[df_view["24h %"] > 0]
+        elif direction_24h == "🔴 Losers (Down)":
+            df_view = df_view[df_view["24h %"] < 0]
+
+        if direction_7d == "🟢 Gainers (Up)":
+            df_view = df_view[df_view["7d %"] > 0]
+        elif direction_7d == "🔴 Losers (Down)":
+            df_view = df_view[df_view["7d %"] < 0]
+
+        if min_chg_24h > 0:
+            df_view = df_view[df_view["24h %"].abs() >= min_chg_24h]
+        if min_chg_7d > 0:
+            df_view = df_view[df_view["7d %"].abs() >= min_chg_7d]
+
+        # Sort
+        sort_map = {
+            "24h % (High→Low)":   ("24h %",    False),
+            "24h % (Low→High)":   ("24h %",    True),
+            "7d % (High→Low)":    ("7d %",     False),
+            "7d % (Low→High)":    ("7d %",     True),
+            "Price (High→Low)":   ("Price ($)", False),
+            "Volume (High→Low)":  ("Volume",   False),
+        }
+        sort_col, sort_asc = sort_map[sort_by]
+        df_view = df_view.sort_values(sort_col, ascending=sort_asc, na_position="last")
+
+        # Summary count cards
+        total   = len(df_view)
+        gainers = int((df_view["24h %"] > 0).sum())
+        losers  = int((df_view["24h %"] < 0).sum())
+
+        sc1, sc2, sc3 = st.columns(3)
+        with sc1:
+            st.markdown(
+                f"<div class='metric-card'><div class='metric-title'>Total Coins</div>"
+                f"<div class='metric-val'>{total}</div></div>",
+                unsafe_allow_html=True,
+            )
+        with sc2:
+            st.markdown(
+                f"<div class='metric-card'><div class='metric-title'>24h Gainers</div>"
+                f"<div class='metric-val green'>▲ {gainers}</div></div>",
+                unsafe_allow_html=True,
+            )
+        with sc3:
+            st.markdown(
+                f"<div class='metric-card'><div class='metric-title'>24h Losers</div>"
+                f"<div class='metric-val red'>▼ {losers}</div></div>",
+                unsafe_allow_html=True,
+            )
+
+        st.divider()
+
+        # Color-code 24h % and 7d % columns
+        def color_pct(val):
+            if val is None or (isinstance(val, float) and pd.isna(val)):
+                return ""
+            return "color: #3fb950" if val > 0 else ("color: #f85149" if val < 0 else "")
+
+        styled = df_view.reset_index(drop=True).style.applymap(
+            color_pct, subset=["24h %", "7d %"]
+        )
+        st.dataframe(styled, use_container_width=True, hide_index=True, height=520)
+
+        csv_scan = df_view.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "⬇️ Download Scanner Data (CSV)",
+            data=csv_scan,
+            file_name=f"delta_scanner_{now_ist.strftime('%Y%m%d_%H%M')}.csv",
             mime="text/csv",
         )

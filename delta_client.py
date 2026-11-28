@@ -126,16 +126,65 @@ class DeltaExchangeClient:
         resp.raise_for_status()
         return resp.json().get("result", {})
 
+    def get_all_spot_tickers(self) -> list:
+        """Fetch live spot/perpetual tickers for ALL coins on Delta Exchange India."""
+        url = f"{BASE_URL}/v2/tickers"
+        params = {"contract_types": "perpetual_futures,spot"}
+        try:
+            resp = self.session.get(url, params=params, timeout=12)
+            resp.raise_for_status()
+            return resp.json().get("result", [])
+        except Exception:
+            return []
+
+    def get_all_products(self) -> list:
+        """Fetch all live products (perpetual + spot) for market scanner."""
+        url = f"{BASE_URL}/v2/products"
+        params = {"contract_types": "perpetual_futures,spot", "states": "live"}
+        try:
+            resp = self.session.get(url, params=params, timeout=12)
+            resp.raise_for_status()
+            return resp.json().get("result", [])
+        except Exception:
+            return []
+
+    def get_ohlc_24h(self, symbol: str) -> dict:
+        """Fetch 24h OHLC stats for a symbol."""
+        end_ts   = int(time.time())
+        start_ts = end_ts - 86400
+        url = f"{BASE_URL}/v2/history/candles"
+        params = {"symbol": symbol, "resolution": "1h", "start": start_ts, "end": end_ts}
+        try:
+            resp = self.session.get(url, params=params, timeout=8)
+            resp.raise_for_status()
+            candles = resp.json().get("result", [])
+            if not candles:
+                return {}
+            opens  = [c["open"]  for c in candles]
+            closes = [c["close"] for c in candles]
+            highs  = [c["high"]  for c in candles]
+            lows   = [c["low"]   for c in candles]
+            vols   = [c.get("volume", 0) for c in candles]
+            return {
+                "open_24h":   opens[0],
+                "close_24h":  closes[-1],
+                "high_24h":   max(highs),
+                "low_24h":    min(lows),
+                "volume_24h": sum(vols),
+            }
+        except Exception:
+            return {}
+
     def get_candles(self, symbol: str, resolution: str = "5m", hours_back: int = 24) -> list:
         """Fetch real historical/intraday OHLC candles for any option symbol or underlying."""
-        end_ts = int(time.time())
+        end_ts   = int(time.time())
         start_ts = end_ts - (hours_back * 3600)
         url = f"{BASE_URL}/v2/history/candles"
         params = {
-            "symbol": symbol,
+            "symbol":     symbol,
             "resolution": resolution,
-            "start": start_ts,
-            "end": end_ts,
+            "start":      start_ts,
+            "end":        end_ts,
         }
         resp = self.session.get(url, params=params, timeout=10)
         resp.raise_for_status()
