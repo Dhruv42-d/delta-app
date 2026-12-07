@@ -1,0 +1,34 @@
+# Render Blueprint — ONE free web service: the worker only.
+# Do NOT also deploy the Streamlit UI here: 2 free services would use
+# ~1,488 hours/month, over the 750 free hours. The worker alone uses
+# ~744 hours/month and fits.
+# The Streamlit UI (app.py) is for your laptop only in this version —
+# run it locally, it reads the same Turso database.
+# See README.md / SETUP_RENDER_TURSO.md for the full steps.
+services:
+  - type: web
+    name: delta-algo-worker
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python worker.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: ENTRY_HOUR
+        value: "9"
+      - key: ENTRY_MINUTE
+        value: "30"
+      - key: MONITOR_INTERVAL_SECONDS
+        value: "60"
+      - key: STRATEGIES_ON
+        value: "true"
+      # --- Set these in the Render dashboard (never commit real values) ---
+      # TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, WORKER_SECRET
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: WORKER_SECRET
+        sync: false

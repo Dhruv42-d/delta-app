@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+delta_paper_algo.db
+delta_paper_algo.db-journal
+.env
+.venv/

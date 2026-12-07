@@ -1,0 +1,10 @@
+name = "delta-algo-keepalive"
+main = "keepalive.js"
+compatibility_date = "2026-12-01"
+
+# Every minute — keeps Render free awake (it sleeps after 15 min idle).
+# Secrets (not in this file):
+#   RENDER_URL     https://delta-algo-worker-xxxx.onrender.com
+#   WORKER_SECRET  same value as WORKER_SECRET in Render (optional)
+[triggers]
+crons = ["* * * * *"]
