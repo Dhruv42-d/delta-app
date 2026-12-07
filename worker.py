@@ -64,14 +64,23 @@ def _strategies_status():
 
 
 def _health():
-    summary = daily_summary()
+    try:
+        summary = daily_summary()
+        strats = _strategies_status()
+    except Exception as e:
+        return {
+            "ok": False,
+            "error": str(e),
+            "service": "delta-algo-worker",
+            "time_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
+        }
     return {
         "ok": True,
         "service": "delta-algo-worker",
         "time_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
         "entry_time": summary["entry_time"],
         "monitor_interval_seconds": summary["monitor_interval_seconds"],
-        "strategies": _strategies_status(),
+        "strategies": strats,
         "today_open": summary["open"],
         "today_closed": summary["closed"],
         "today_premium_pnl": summary["total_premium_pnl"],
@@ -112,6 +121,11 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         qs = parse_qs(parsed.query)
         path = parsed.path.rstrip("/") or "/"
+
+        # Fast ping — no DB call, responds instantly for Render health checks
+        if path == "/ping":
+            self._send(200, {"ok": True, "ping": "pong"})
+            return
 
         if path in ("/", "/health"):
             self._send(200, _health())
