@@ -130,7 +130,7 @@ class _Conn:
 def _open_real():
     if TURSO_URL and TURSO_TOKEN:
         try:
-            import libsql
+            import libsql_experimental as libsql
 
             conn = libsql.connect(DB_PATH, sync_url=TURSO_URL, auth_token=TURSO_TOKEN)
             try:
