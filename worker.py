@@ -98,6 +98,17 @@ class Handler(BaseHTTPRequestHandler):
         return qs.get("secret", [""])[0] == WORKER_SECRET
 
     def do_GET(self):
+        try:
+            self._handle()
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            try:
+                self._send(500, {"ok": False, "error": str(e)})
+            except Exception:
+                pass
+
+    def _handle(self):
         parsed = urlparse(self.path)
         qs = parse_qs(parsed.query)
         path = parsed.path.rstrip("/") or "/"
@@ -129,6 +140,14 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    # Startup diagnostics — printed before anything else so errors are visible in Render logs
+    import sys
+    print(f"[Worker] Python {sys.version}")
+    print(f"[Worker] TURSO_DATABASE_URL set: {bool(os.environ.get('TURSO_DATABASE_URL'))}")
+    print(f"[Worker] TURSO_AUTH_TOKEN set: {bool(os.environ.get('TURSO_AUTH_TOKEN'))}")
+    print(f"[Worker] WORKER_SECRET set: {bool(os.environ.get('WORKER_SECRET'))}")
+    print(f"[Worker] STRATEGIES_ON: {os.environ.get('STRATEGIES_ON', 'not set')}")
+
     init_db()
 
     # One-time fix for the v1 shipped DB (all 3 strategies OFF).
