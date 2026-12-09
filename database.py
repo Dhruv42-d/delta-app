@@ -129,9 +129,9 @@ class _Conn:
 
 def _open_real():
     if TURSO_URL and TURSO_TOKEN:
+        # Try libsql_experimental first (available on Python < 3.14, Render)
         try:
             import libsql_experimental as libsql
-
             conn = libsql.connect(DB_PATH, sync_url=TURSO_URL, auth_token=TURSO_TOKEN)
             try:
                 conn.sync()
@@ -139,9 +139,15 @@ def _open_real():
                 print(f"[DB] Turso initial sync failed, using local copy: {e}")
             print("[DB] Using Turso (libsql replica)")
             return conn, True
+        except ImportError:
+            pass
         except Exception as e:
             print(f"[DB] Turso connect failed, falling back to local SQLite: {e}")
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    if TURSO_URL and TURSO_TOKEN:
+        print("[DB] Using Turso (HTTP read) + local SQLite write — libsql_experimental not available on this Python version")
+    else:
+        print("[DB] Using local SQLite (no Turso URL/token set)")
     return conn, False
 
 
@@ -150,8 +156,55 @@ def get_conn():
     return _Conn(real, is_turso)
 
 
+def _turso_http_query(sql, params=()):
+    """Read-only query via Turso HTTP API — works without libsql_experimental.
+    Used by app.py on Streamlit Cloud (Python 3.14) where the compiled
+    libsql_experimental wheel is not available."""
+    import urllib.request
+    # Convert libsql:// or libsql+wss:// URL to https://
+    url = TURSO_URL.replace("libsql://", "https://").replace("libsql+wss://", "https://")
+    endpoint = f"{url}/v2/pipeline"
+    # Turso HTTP API expects positional ? params as an array
+    args = [{"type": "text", "value": str(p)} for p in (params or [])]
+    body = {
+        "requests": [
+            {"type": "execute", "stmt": {"sql": sql, "args": args}},
+            {"type": "close"}
+        ]
+    }
+    data = json.dumps(body).encode()
+    req = urllib.request.Request(
+        endpoint,
+        data=data,
+        headers={
+            "Authorization": f"Bearer {TURSO_TOKEN}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        result = json.loads(resp.read())
+    rows_data = result["results"][0]["response"]["result"]
+    cols = [c["name"] for c in rows_data["cols"]]
+    rows = []
+    for row in rows_data["rows"]:
+        rows.append({cols[i]: (cell["value"] if cell["type"] != "null" else None)
+                     for i, cell in enumerate(row)})
+    return rows
+
+
 def fetch_all(sql, params=()):
-    """Return a list of dicts for a SELECT — used by app.py / reports."""
+    """Return a list of dicts for a SELECT — used by app.py / reports.
+    On Python 3.14+ (Streamlit Cloud) uses Turso HTTP API directly."""
+    # Try HTTP API first if libsql_experimental is unavailable and Turso is configured
+    if TURSO_URL and TURSO_TOKEN:
+        try:
+            import libsql_experimental  # noqa: F401 — just check availability
+        except ImportError:
+            try:
+                return _turso_http_query(sql, params)
+            except Exception as e:
+                print(f"[DB] Turso HTTP query failed, using local SQLite: {e}")
     conn = get_conn()
     try:
         cur = conn.cursor()
@@ -258,6 +311,15 @@ def get_setting(key, default=None):
         cur.execute("SELECT value FROM settings WHERE key = ?", (key,))
         row = cur.fetchone()
         return row["value"] if row else default
+    except Exception:
+        # Fallback: try HTTP API
+        if TURSO_URL and TURSO_TOKEN:
+            try:
+                rows = _turso_http_query("SELECT value FROM settings WHERE key = ?", (key,))
+                return rows[0]["value"] if rows else default
+            except Exception:
+                pass
+        return default
     finally:
         conn.close()
 
