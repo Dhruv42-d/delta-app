@@ -37,8 +37,15 @@ st.set_page_config(
 # ── PASSWORD PROTECTION ───────────────────────────────────────────────────────
 APP_PASSWORD = os.environ.get("APP_PASSWORD", "delta123")
 
+import hashlib as _hashlib
+_PWD_HASH = _hashlib.sha256(APP_PASSWORD.encode()).hexdigest()[:16]
+
+# Persist login via query param — survives page refresh and phone browser
+# reloads on the same device without re-entering password.
 if "authenticated" not in st.session_state:
-    st.session_state.authenticated = False
+    # Check if a valid token is in the URL query params
+    _token = st.query_params.get("tok", "")
+    st.session_state.authenticated = (_token == _PWD_HASH)
 
 if not st.session_state.authenticated:
     st.markdown(
@@ -58,6 +65,7 @@ if not st.session_state.authenticated:
     if st.button("Login", type="primary", use_container_width=True):
         if pwd == APP_PASSWORD:
             st.session_state.authenticated = True
+            st.query_params["tok"] = _PWD_HASH
             st.rerun()
         else:
             st.error("Wrong password. Try again.")
