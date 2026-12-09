@@ -241,7 +241,7 @@ with tab_dash:
                 now_ts = int(time.time())
 
                 def _exp_left(exp_ts):
-                    rem = exp_ts - now_ts
+                    rem = int(exp_ts or 0) - now_ts
                     if rem <= 0:
                         return "Expired"
                     h, r = divmod(rem, 3600)

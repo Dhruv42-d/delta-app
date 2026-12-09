@@ -193,6 +193,27 @@ def _turso_http_query(sql, params=()):
     return rows
 
 
+_NUMERIC_COLS = {
+    "expiry_ts", "strike", "contract_value", "lots",
+    "ce_entry_price", "pe_entry_price", "combined_entry", "min_combined",
+    "current_sl", "ce_last_price", "pe_last_price", "combined_last",
+    "leg_gap_pct", "pnl_usd", "premium_pnl", "sl_hit_premium",
+}
+
+def _cast_row(row):
+    """Cast numeric columns that the Turso HTTP API returns as strings."""
+    out = {}
+    for k, v in row.items():
+        if k in _NUMERIC_COLS and v is not None:
+            try:
+                out[k] = float(v)
+            except (ValueError, TypeError):
+                out[k] = v
+        else:
+            out[k] = v
+    return out
+
+
 def fetch_all(sql, params=()):
     """Return a list of dicts for a SELECT — used by app.py / reports.
     On Python 3.14+ (Streamlit Cloud) uses Turso HTTP API directly."""
@@ -202,7 +223,7 @@ def fetch_all(sql, params=()):
             import libsql_experimental  # noqa: F401 — just check availability
         except ImportError:
             try:
-                return _turso_http_query(sql, params)
+                return [_cast_row(r) for r in _turso_http_query(sql, params)]
             except Exception as e:
                 print(f"[DB] Turso HTTP query failed, using local SQLite: {e}")
     conn = get_conn()
