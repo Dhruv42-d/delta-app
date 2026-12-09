@@ -194,7 +194,7 @@ def _turso_http_query(sql, params=()):
 
 
 _NUMERIC_COLS = {
-    "expiry_ts", "strike", "contract_value", "lots",
+    "id", "expiry_ts", "strike", "contract_value", "lots",
     "ce_entry_price", "pe_entry_price", "combined_entry", "min_combined",
     "current_sl", "ce_last_price", "pe_last_price", "combined_last",
     "leg_gap_pct", "pnl_usd", "premium_pnl", "sl_hit_premium",

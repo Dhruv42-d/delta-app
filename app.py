@@ -256,7 +256,7 @@ with tab_dash:
                     m, _ = divmod(r, 60)
                     return f"{h}h {m}m"
 
-                sub["Expiry Left"] = sub["expiry_ts"].apply(_exp_left)
+                sub["Expiry Left"] = sub["expiry_ts"].astype(float).astype(int).apply(_exp_left)
 
                 def _dur(row):
                     if row["status"] == "CLOSED" and row.get("duration_str"):
