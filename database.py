@@ -291,8 +291,14 @@ def init_db():
             pass
 
     # Wipe any test/old trades from previous strategy versions
-    cur.execute("DELETE FROM trades WHERE strategy IN ('MAIN_TSL10','SUB1_NOTSL','SUB2_GAP20')")
-    cur.execute("DELETE FROM straddle_ticks WHERE trade_date < date('now','-1 day')")
+    try:
+        cur.execute("DELETE FROM trades WHERE strategy IN ('MAIN_TSL10','SUB1_NOTSL','SUB2_GAP20')")
+    except Exception:
+        pass
+    try:
+        cur.execute("DELETE FROM straddle_ticks WHERE trade_date < date('now','-1 day')")
+    except Exception:
+        pass
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS straddle_ticks (
