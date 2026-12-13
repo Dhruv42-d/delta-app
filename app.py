@@ -1339,11 +1339,10 @@ with tab_scanner:
                 cmid       = 0,
                 showscale  = True,
                 colorbar   = dict(
-                    title      = "24h %",
+                    title      = dict(text="24h %", font=dict(color="#94a3b8", size=11)),
                     thickness  = 12,
                     len        = 0.7,
                     tickfont   = dict(color="#94a3b8", family="JetBrains Mono", size=10),
-                    titlefont  = dict(color="#94a3b8", size=11),
                 ),
                 line = dict(width=1, color="rgba(0,0,0,0.5)"),
             ),
