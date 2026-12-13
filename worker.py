@@ -59,7 +59,7 @@ WORKER_SECRET = os.environ.get("WORKER_SECRET", "").strip()
 def _strategies_status():
     return {
         code: get_setting(f"strat_on_{code}", "true")
-        for code in ("MAIN_TSL10", "SUB1_NOTSL", "SUB2_GAP20")
+        for code in ("MAIN_TSL20", "SUB1_TSL10", "SUB2_WEEKLY300")
     }
 
 
@@ -167,7 +167,7 @@ def main():
     # One-time fix for the v1 shipped DB (all 3 strategies OFF).
     # Only runs when you explicitly set STRATEGIES_ON=true in Render.
     if os.environ.get("STRATEGIES_ON", "").lower() == "true":
-        for code in ("MAIN_TSL10", "SUB1_NOTSL", "SUB2_GAP20"):
+        for code in ("MAIN_TSL20", "SUB1_TSL10", "SUB2_WEEKLY300"):
             set_setting(f"strat_on_{code}", "true")
         print("[Worker] STRATEGIES_ON=true — all 3 strategies turned ON")
 

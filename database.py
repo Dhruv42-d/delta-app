@@ -280,14 +280,19 @@ def init_db():
     """)
 
     for col, col_def in [
-        ("duration_str", "TEXT"),
-        ("sl_hit_premium", "REAL"),
-        ("premium_pnl", "REAL"),
+        ("duration_str",  "TEXT"),
+        ("sl_hit_premium","REAL"),
+        ("premium_pnl",   "REAL"),
+        ("max_combined",  "REAL"),
     ]:
         try:
             cur.execute(f"ALTER TABLE trades ADD COLUMN {col} {col_def}")
         except Exception:
             pass
+
+    # Wipe any test/old trades from previous strategy versions
+    cur.execute("DELETE FROM trades WHERE strategy IN ('MAIN_TSL10','SUB1_NOTSL','SUB2_GAP20')")
+    cur.execute("DELETE FROM straddle_ticks WHERE trade_date < date('now','-1 day')")
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS straddle_ticks (
@@ -306,15 +311,14 @@ def init_db():
     """)
 
     defaults = {
-        "selected_coins":    json.dumps(["BTC", "ETH"]),
-        "lots_per_leg":      "1",
-        "global_gap_exit":   "true",
-        "broker_connected":  "true",
-        "api_key":           "",
-        "api_secret":        "",
-        "strat_on_MAIN_TSL10": "true",
-        "strat_on_SUB1_NOTSL": "true",
-        "strat_on_SUB2_GAP20": "true",
+        "selected_coins":        json.dumps(["BTC", "ETH"]),
+        "lots_per_leg":          "1",
+        "broker_connected":      "true",
+        "api_key":               "",
+        "api_secret":            "",
+        "strat_on_MAIN_TSL20":   "true",
+        "strat_on_SUB1_TSL10":   "true",
+        "strat_on_SUB2_WEEKLY300": "true",
     }
     for k, v in defaults.items():
         cur.execute(
