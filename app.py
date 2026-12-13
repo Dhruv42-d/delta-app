@@ -839,6 +839,93 @@ with tab_hist:
 
         st.markdown("<div class='div-line'></div>", unsafe_allow_html=True)
 
+        # ── P&L over time chart ──
+        closed_view = view[view["status"] == "CLOSED"].copy() if not view.empty else pd.DataFrame()
+        if not closed_view.empty and "premium_pnl" in closed_view.columns:
+            closed_view["premium_pnl"] = closed_view["premium_pnl"].astype(float)
+            closed_view["trade_date"]  = pd.to_datetime(closed_view["trade_date"], errors="coerce")
+            closed_view = closed_view.dropna(subset=["trade_date"]).sort_values("trade_date")
+            closed_view["cumulative_pnl"] = closed_view["premium_pnl"].cumsum()
+
+            st.markdown("<div class='section-title' style='font-size:.9rem;'>📈 Cumulative P&L</div>",
+                        unsafe_allow_html=True)
+            fig_pnl = go.Figure()
+            fig_pnl.add_trace(go.Scatter(
+                x=closed_view["trade_date"], y=closed_view["cumulative_pnl"],
+                mode="lines+markers", name="Cumulative P&L",
+                line=dict(color="#3b82f6", width=2.5),
+                fill="tozeroy",
+                fillcolor="rgba(59,130,246,0.07)",
+                marker=dict(size=6, color=[
+                    "#22c55e" if v >= 0 else "#ef4444"
+                    for v in closed_view["premium_pnl"]
+                ]),
+            ))
+            fig_pnl.add_hline(y=0, line_dash="dot", line_color="rgba(255,255,255,.15)")
+            fig_pnl.update_layout(
+                template="plotly_dark", height=260,
+                plot_bgcolor="#060910", paper_bgcolor="#060910",
+                xaxis=dict(gridcolor="rgba(255,255,255,0.05)", color="#4a6080"),
+                yaxis=dict(title="P&L ($)", gridcolor="rgba(255,255,255,0.05)", color="#4a6080"),
+                margin=dict(l=0, r=0, t=10, b=0),
+                hovermode="x unified",
+            )
+            st.plotly_chart(fig_pnl, use_container_width=True)
+
+            # Win/loss pie
+            wins   = int((closed_view["premium_pnl"] > 0).sum())
+            losses = int((closed_view["premium_pnl"] <= 0).sum())
+            if wins + losses > 0:
+                pw1, pw2 = st.columns([1, 2])
+                with pw1:
+                    fig_pie = go.Figure(go.Pie(
+                        labels=["Win", "Loss"],
+                        values=[wins, losses],
+                        hole=0.6,
+                        marker_colors=["#22c55e", "#ef4444"],
+                        textfont=dict(family="JetBrains Mono", size=12),
+                        textinfo="percent+label",
+                    ))
+                    fig_pie.update_layout(
+                        template="plotly_dark", height=220,
+                        paper_bgcolor="#060910",
+                        margin=dict(l=0, r=0, t=10, b=0),
+                        showlegend=False,
+                        annotations=[dict(text=f"{wins}/{wins+losses}", x=0.5, y=0.5,
+                                          font=dict(size=16, color="#e2e8f0", family="JetBrains Mono"),
+                                          showarrow=False)],
+                    )
+                    st.plotly_chart(fig_pie, use_container_width=True)
+
+                with pw2:
+                    avg_win  = closed_view.loc[closed_view["premium_pnl"] > 0, "premium_pnl"].mean()
+                    avg_loss = closed_view.loc[closed_view["premium_pnl"] <= 0, "premium_pnl"].mean()
+                    win_rate = wins / (wins + losses) * 100
+                    pw2.markdown(f"""
+                    <div style='display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;'>
+                      <div class='mc' style='--accent:#22c55e;padding:14px 16px;'>
+                        <div class='mc-label'>Win Rate</div>
+                        <div class='mc-value c-green' style='font-size:1.4rem;'>{win_rate:.0f}%</div>
+                      </div>
+                      <div class='mc' style='--accent:#3b82f6;padding:14px 16px;'>
+                        <div class='mc-label'>Total Closed</div>
+                        <div class='mc-value c-blue' style='font-size:1.4rem;'>{wins+losses}</div>
+                      </div>
+                      <div class='mc' style='--accent:#22c55e;padding:14px 16px;'>
+                        <div class='mc-label'>Avg Win ($)</div>
+                        <div class='mc-value c-green' style='font-size:1.4rem;'>{avg_win:.2f}</div>
+                      </div>
+                      <div class='mc' style='--accent:#ef4444;padding:14px 16px;'>
+                        <div class='mc-label'>Avg Loss ($)</div>
+                        <div class='mc-value c-red' style='font-size:1.4rem;'>{avg_loss:.2f}</div>
+                      </div>
+                    </div>""", unsafe_allow_html=True)
+
+        st.markdown("<div class='div-line'></div>", unsafe_allow_html=True)
+
+        # ── Trade ledger ──
+        st.markdown("<div class='section-title' style='font-size:.9rem;'>🧾 Trade Ledger</div>",
+                    unsafe_allow_html=True)
         ledger_cols = [
             "trade_date", "strategy", "underlying", "strike", "status",
             "entry_time", "exit_time", "duration_str",
@@ -1072,61 +1159,50 @@ with tab_chain:
                 cg   = ce.get("greeks") or {}
                 pg   = pe.get("greeks") or {}
                 is_atm = "◀ ATM" if s2 == atm_strike else ""
+                ce_oi = round(float(ce.get("oi") or 0), 0)
+                pe_oi = round(float(pe.get("oi") or 0), 0)
+                ce_iv = round(float(ce.get("mark_iv") or 0) * 100, 1)
+                pe_iv = round(float(pe.get("mark_iv") or 0) * 100, 1)
+                # Straddle signal: low IV + near ATM = good sell candidate
+                combined = round(ce_p + pe_p, 2)
+                straddle_signal = ""
+                if s2 == atm_strike and combined > 0:
+                    straddle_signal = "⭐ Sell"
+                elif abs(s2 - spot) / max(spot, 1) < 0.02:
+                    straddle_signal = "👀 Near ATM"
                 chain_rows.append({
-                    "CE OI":    round(float(ce.get("oi") or 0), 0),
-                    "CE IV %":  round(float(ce.get("mark_iv") or 0) * 100, 1),
+                    "CE OI":    ce_oi,
+                    "CE IV %":  ce_iv,
                     "CE Δ":     round(float(cg.get("delta") or 0), 3),
                     "CE ($)":   ce_p,
                     "STRIKE":   s2,
                     "ATM":      is_atm,
-                    "Combined": round(ce_p + pe_p, 2),
+                    "Combined": combined,
+                    "Signal":   straddle_signal,
                     "PE ($)":   pe_p,
                     "PE Δ":     round(float(pg.get("delta") or 0), 3),
-                    "PE IV %":  round(float(pe.get("mark_iv") or 0) * 100, 1),
-                    "PE OI":    round(float(pe.get("oi") or 0), 0),
+                    "PE IV %":  pe_iv,
+                    "PE OI":    pe_oi,
                 })
 
             df_chain = pd.DataFrame(chain_rows)
 
-            # Build styled chain with ATM highlight
-            def _style_chain(df):
-                styles = []
-                for i, row_data in df.iterrows():
-                    is_atm_row = row_data.get("ATM") == "◀ ATM"
-                    row_style = []
-                    for col in df.columns:
-                        base = "font-family: 'JetBrains Mono', monospace; font-size: 0.82rem;"
-                        if is_atm_row:
-                            base += " background-color: rgba(59,130,246,0.14);"
-                        if col.startswith("CE"):
-                            base += " color: #4ade80;"
-                        elif col.startswith("PE"):
-                            base += " color: #fbbf24;"
-                        elif col == "STRIKE":
-                            base += " color: #f0f6ff; font-weight: 700; text-align: center;"
-                        elif col == "Combined":
-                            base += " color: #60a5fa; font-weight: 700;"
-                        elif col == "ATM":
-                            base += " color: #3b82f6; font-weight: 700;"
-                        row_style.append(base)
-                    styles.append(row_style)
-                return styles
-
-            styled = df_chain.style.apply(
-                lambda x: [
-                    ("background-color: rgba(59,130,246,0.14);" if df_chain.loc[x.name, "ATM"] == "◀ ATM" else "")
-                    for _ in x
-                ],
-                axis=1,
-            )
+            # Max combined for progress bar scale
+            max_combined = df_chain["Combined"].max() if not df_chain.empty else 1
 
             st.dataframe(
                 df_chain, use_container_width=True, height=500, hide_index=True,
                 column_config={
-                    "STRIKE":   st.column_config.NumberColumn(format="%.0f"),
-                    "Combined": st.column_config.NumberColumn(format="%.2f"),
+                    "STRIKE":   st.column_config.NumberColumn("STRIKE", format="%.0f"),
+                    "Combined": st.column_config.ProgressColumn(
+                        "Combined ($)", format="%.2f",
+                        min_value=0, max_value=float(max_combined)),
                     "CE ($)":   st.column_config.NumberColumn(format="%.2f"),
                     "PE ($)":   st.column_config.NumberColumn(format="%.2f"),
+                    "CE IV %":  st.column_config.NumberColumn(format="%.1f%%"),
+                    "PE IV %":  st.column_config.NumberColumn(format="%.1f%%"),
+                    "Signal":   st.column_config.TextColumn("Straddle Signal"),
+                    "ATM":      st.column_config.TextColumn(""),
                 },
             )
 
@@ -1227,38 +1303,60 @@ with tab_scanner:
 
         st.markdown("<div class='div-line'></div>", unsafe_allow_html=True)
 
-        # ── Heatmap ──
-        st.markdown("<div class='section-title' style='font-size:.9rem;'>Market Heatmap — 24h Change</div>",
+        # ── Heatmap — Plotly Treemap ──
+        st.markdown("<div class='section-title' style='font-size:.9rem;'>📦 Market Heatmap — 24h Change</div>",
                     unsafe_allow_html=True)
 
-        hm_df = df_scan[["Symbol", "24h %"]].copy().sort_values("24h %", ascending=False).reset_index(drop=True)
-        max_abs = max(hm_df["24h %"].abs().max(), 1.0)
+        hm_df = df_scan[["Symbol","Description","24h %","Volume USD","Price ($)"]].copy()
+        hm_df["abs_vol"] = hm_df["Volume USD"].clip(lower=1)
+        hm_df["label"]   = hm_df["Symbol"].str.replace("USD","",regex=False)
+        hm_df["text"]    = hm_df.apply(
+            lambda r: f"{r['label']}<br>{'+' if r['24h %']>=0 else ''}{r['24h %']:.1f}%", axis=1)
 
-        def _hm_color(pct):
-            norm = max(-1.0, min(1.0, pct / max_abs))
-            if norm >= 0:
-                # dark → bright green
-                g = int(80 + 117 * norm)
-                return f"rgba(0,{g},50,0.85)"
-            else:
-                # dark → bright red
-                r = int(80 + 159 * abs(norm))
-                return f"rgba({r},0,30,0.85)"
-
-        tiles_html = ""
-        for _, hm_row in hm_df.iterrows():
-            sym    = str(hm_row["Symbol"]).replace("USDT", "").replace("_PERP", "")[:6]
-            pct_v  = float(hm_row["24h %"])
-            bg     = _hm_color(pct_v)
-            sign   = "+" if pct_v >= 0 else ""
-            sym_tt = str(hm_row["Symbol"])
-            tooltip = f"{sym_tt} {sign}{pct_v:.2f}%"
-            tiles_html += (
-                f"<div class='hm-tile' style='background:{bg};' title='{tooltip}'>"
-                f"{sym}</div>"
-            )
-
-        st.markdown(f"<div class='hm-grid'>{tiles_html}</div>", unsafe_allow_html=True)
+        fig_hm = go.Figure(go.Treemap(
+            labels   = hm_df["text"].tolist(),
+            parents  = ["Market"] * len(hm_df),
+            values   = hm_df["abs_vol"].tolist(),
+            customdata = hm_df[["Symbol","24h %","Price ($)","Volume USD"]].values,
+            hovertemplate=(
+                "<b>%{customdata[0]}</b><br>"
+                "24h: %{customdata[1]:.2f}%<br>"
+                "Price: $%{customdata[2]:.4f}<br>"
+                "Volume: $%{customdata[3]:,.0f}<extra></extra>"
+            ),
+            textfont = dict(family="JetBrains Mono", size=11, color="#ffffff"),
+            marker   = dict(
+                colors     = hm_df["24h %"].tolist(),
+                colorscale = [
+                    [0.0,  "#7f1d1d"],
+                    [0.3,  "#991b1b"],
+                    [0.45, "#1c1c1c"],
+                    [0.5,  "#111827"],
+                    [0.55, "#14532d"],
+                    [0.7,  "#166534"],
+                    [1.0,  "#15803d"],
+                ],
+                cmid       = 0,
+                showscale  = True,
+                colorbar   = dict(
+                    title      = "24h %",
+                    thickness  = 12,
+                    len        = 0.7,
+                    tickfont   = dict(color="#94a3b8", family="JetBrains Mono", size=10),
+                    titlefont  = dict(color="#94a3b8", size=11),
+                ),
+                line = dict(width=1, color="rgba(0,0,0,0.5)"),
+            ),
+            tiling = dict(packing="squarify", pad=2),
+        ))
+        fig_hm.update_layout(
+            margin       = dict(l=0, r=0, t=10, b=0),
+            height       = 420,
+            paper_bgcolor= "#060910",
+            plot_bgcolor = "#060910",
+            font         = dict(family="Inter"),
+        )
+        st.plotly_chart(fig_hm, use_container_width=True)
 
         st.markdown("<div class='div-line'></div>", unsafe_allow_html=True)
 
@@ -1303,7 +1401,7 @@ with tab_scanner:
 
         st.caption(f"Showing **{len(view)}** of **{len(df_scan)}** futures")
 
-        # Format for display
+        # Format for display + add buy/sell signal
         disp = view.copy()
         disp["Volume USD"] = disp["Volume USD"].apply(
             lambda v: f"${v/1e9:.2f}B" if v >= 1e9 else (f"${v/1e6:.1f}M" if v >= 1e6 else f"${v/1e3:.0f}K")
@@ -1312,14 +1410,41 @@ with tab_scanner:
             lambda v: f"${v/1e9:.2f}B" if v >= 1e9 else (f"${v/1e6:.1f}M" if v >= 1e6 else f"${v/1e3:.0f}K")
         )
 
+        # Signal logic:
+        # BUY signal:  24h % > +3% AND funding rate > 0 (longs paying, momentum up)
+        # SELL signal: 24h % < -3% AND funding rate < 0 (shorts paying, momentum down)
+        # NEUTRAL: everything else
+        def _signal(row):
+            chg  = float(row["24h %"])
+            fund = float(row["Funding %"])
+            if chg >  3.0 and fund > 0: return "🟢 BUY"
+            if chg < -3.0 and fund < 0: return "🔴 SELL"
+            if chg >  5.0:              return "🚀 STRONG BUY"
+            if chg < -5.0:              return "💀 STRONG SELL"
+            if abs(chg) < 0.5:          return "⚪ FLAT"
+            return "🟡 WATCH"
+
+        disp["Signal"] = view.apply(_signal, axis=1)
+
+        # Price vs 24h range position (0=at low, 100=at high)
+        def _range_pct(row):
+            hi = float(row["High 24h"]); lo = float(row["Low 24h"]); pr = float(row["Price ($)"])
+            if hi == lo: return 50
+            return round((pr - lo) / (hi - lo) * 100, 0)
+
+        disp["Range%"] = view.apply(_range_pct, axis=1)
+
         st.dataframe(
-            disp[["Symbol", "Description", "Price ($)", "24h %",
-                  "High 24h", "Low 24h", "Volume USD", "OI USD", "Funding %"]],
+            disp[["Symbol", "Description", "Price ($)", "24h %", "Signal",
+                  "Range%", "High 24h", "Low 24h", "Volume USD", "OI USD", "Funding %"]],
             use_container_width=True, hide_index=True, height=600,
             column_config={
                 "24h %":    st.column_config.NumberColumn(format="%.2f%%"),
                 "Funding %": st.column_config.NumberColumn(format="%.4f%%"),
                 "Price ($)": st.column_config.NumberColumn(format="%.4f"),
+                "Range%":   st.column_config.ProgressColumn(
+                    "Range Position", format="%.0f%%", min_value=0, max_value=100),
+                "Signal":   st.column_config.TextColumn("Signal"),
             },
         )
 
@@ -1356,6 +1481,23 @@ with tab_scanner:
 with tab_cfg:
     st.markdown("<div class='section-title'>⚙️ Settings</div>", unsafe_allow_html=True)
 
+    # Strategy info cards
+    cfg_c1, cfg_c2, cfg_c3 = st.columns(3)
+    for col, (sk, sm) in zip([cfg_c1, cfg_c2, cfg_c3], STRAT_META.items()):
+        is_on = get_setting(f"strat_on_{sk}", "true") == "true"
+        b_cls = "b-on" if is_on else "b-off"
+        b_lbl = "● ON" if is_on else "○ OFF"
+        col.markdown(f"""
+        <div class='mc' style='--accent:{sm["color"]}'>
+          <div class='mc-icon'>{sm["icon"]}</div>
+          <div class='mc-label'>{sk}</div>
+          <div class='mc-value' style='font-size:1rem;color:{sm["color"]};'>{sm["title"]}</div>
+          <div class='mc-sub'>{sm["sub"]}</div>
+          <div style='margin-top:10px;'><span class='b {b_cls}'>{b_lbl}</span></div>
+        </div>""", unsafe_allow_html=True)
+
+    st.markdown("<div class='div-line'></div>", unsafe_allow_html=True)
+
     try:
         catalog     = load_catalog()
         saved_coins = json.loads(get_setting("selected_coins", '["BTC","ETH"]'))
@@ -1380,17 +1522,50 @@ with tab_cfg:
             lots_in = st.number_input(
                 "Lots per Leg (CE & PE)", min_value=1, max_value=1000,
                 value=int(get_setting("lots_per_leg", "1")),
+                help="Number of contracts for each CE and PE leg"
             )
         with col2:
-            st.metric("Entry Time", "09:30 IST")
-            st.caption("Change via ENTRY_HOUR / ENTRY_MINUTE in Render env vars.")
+            st.markdown(f"""
+            <div class='mc' style='--accent:#eab308;padding:14px 18px;'>
+              <div class='mc-icon'>⏰</div>
+              <div class='mc-label'>Entry Time</div>
+              <div class='mc-value c-yellow'>09:30 IST</div>
+              <div class='mc-sub'>Fixed · Change via Render env vars ENTRY_HOUR / ENTRY_MINUTE</div>
+            </div>""", unsafe_allow_html=True)
 
         st.markdown("<br>", unsafe_allow_html=True)
         if st.button("💾 Save Settings", type="primary"):
             set_setting("selected_coins", json.dumps(new_sel))
             set_setting("lots_per_leg",   str(lots_in))
             st.cache_data.clear()
-            st.success(f"Saved! Active coins: {', '.join(new_sel) if new_sel else 'None'}")
+            st.success(f"✅ Saved! Active coins: {', '.join(new_sel) if new_sel else 'None'}")
+
+        # System info card
+        st.markdown("<div class='div-line'></div>", unsafe_allow_html=True)
+        st.markdown("""
+        <div class='sc' style='--sc-color:#a855f7;'>
+          <div class='sc-title'>🖥️ System Info</div>
+          <div class='sc-sub'>How this algo works</div>
+        </div>""", unsafe_allow_html=True)
+        si1, si2, si3 = st.columns(3)
+        si1.markdown("""<div class='mc' style='--accent:#3b82f6;'>
+          <div class='mc-icon'>☁️</div>
+          <div class='mc-label'>Worker</div>
+          <div class='mc-value c-blue' style='font-size:1rem;'>Render.com</div>
+          <div class='mc-sub'>Free · 24/7 · Python 3.12</div>
+        </div>""", unsafe_allow_html=True)
+        si2.markdown("""<div class='mc' style='--accent:#22c55e;'>
+          <div class='mc-icon'>🗄️</div>
+          <div class='mc-label'>Database</div>
+          <div class='mc-value c-green' style='font-size:1rem;'>Turso</div>
+          <div class='mc-sub'>libSQL · Cloud-synced</div>
+        </div>""", unsafe_allow_html=True)
+        si3.markdown("""<div class='mc' style='--accent:#eab308;'>
+          <div class='mc-icon'>🌐</div>
+          <div class='mc-label'>Keep-Alive</div>
+          <div class='mc-value c-yellow' style='font-size:1rem;'>Cloudflare</div>
+          <div class='mc-sub'>Pings /health every minute</div>
+        </div>""", unsafe_allow_html=True)
 
     except Exception as e:
         st.error(f"Settings error: {e}")
