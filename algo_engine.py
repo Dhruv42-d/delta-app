@@ -40,7 +40,7 @@ MONITOR_INTERVAL_SECONDS = int(os.environ.get("MONITOR_INTERVAL_SECONDS", "60"))
 STRATEGIES = {
     "MAIN_TSL20":      {"sl_pct": 0.20, "expiry": "nearest", "target_premium": None},
     "SUB1_TSL10":      {"sl_pct": 0.10, "expiry": "nearest", "target_premium": None},
-    "SUB2_WEEKLY300":  {"sl_pct": 0.30, "expiry": "weekly",  "target_premium": 300},
+    "SUB2_WEEKLY300":  {"sl_pct": 0.30, "expiry": "weekly",  "target_premium": "balanced_atm"},
 }
 
 
@@ -177,9 +177,35 @@ def execute_930_entry(force_now: bool = False):
                     continue
 
                 # Strike selection
-                if cfg["target_premium"] is not None:
-                    # SUB2_WEEKLY300: pick strike whose combined premium is closest to target
-                    target = cfg["target_premium"]
+                if cfg["target_premium"] == "balanced_atm":
+                    # Weekly strategy: pick the ATM strike that has the most
+                    # balanced CE/PE premiums (gap <= 20% of combined).
+                    # Sort valid strikes by distance from spot, then filter
+                    # by balance. Take the best balanced one; if none passes
+                    # 20%, take the least-unbalanced near-ATM strike.
+                    atm_ordered = sorted(valid_strikes, key=lambda s: abs(s - spot_price))
+                    best_strike = None
+                    best_gap    = float("inf")
+                    for s in atm_ordered[:10]:   # check 10 nearest-ATM strikes
+                        ce_p = _extract_price(strikes_map[s]["call_options"])
+                        pe_p = _extract_price(strikes_map[s]["put_options"])
+                        if ce_p <= 0 or pe_p <= 0:
+                            continue
+                        comb = ce_p + pe_p
+                        gap  = abs(ce_p - pe_p) / comb * 100
+                        if gap < best_gap:
+                            best_gap    = gap
+                            best_strike = s
+                        if gap <= 20:            # first balanced near-ATM wins
+                            break
+                    if best_strike is None:
+                        continue
+                    atm_strike = best_strike
+                    print(f"[AlgoEntry] {strat_code} {coin} weekly strike={atm_strike} "
+                          f"gap={best_gap:.1f}% (<=20% = balanced)")
+                elif cfg["target_premium"] is not None:
+                    # Legacy numeric target — nearest combined to target value
+                    target     = cfg["target_premium"]
                     best_strike = None
                     best_diff   = float("inf")
                     for s in valid_strikes:
@@ -195,7 +221,7 @@ def execute_930_entry(force_now: bool = False):
                         continue
                     atm_strike = best_strike
                 else:
-                    # Nearest to spot
+                    # Nearest to spot (ATM)
                     atm_strike = min(valid_strikes, key=lambda s: abs(s - spot_price))
 
                 ce_ticker = strikes_map[atm_strike]["call_options"]

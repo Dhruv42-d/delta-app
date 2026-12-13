@@ -521,8 +521,8 @@ STRAT_META = {
         "icon":   "⚡", "color": "#22c55e", "sl": 10,
     },
     "SUB2_WEEKLY300": {
-        "title":  "Strategy 3 — Weekly ~300 Premium",
-        "sub":    "Strike nearest ₹300 · Weekly Expiry · Exit at Combined +30%",
+        "title":  "Strategy 3 — Weekly Balanced",
+        "sub":    "ATM · Weekly Expiry · CE/PE gap ≤20% · Exit at Combined +30%",
         "icon":   "📅", "color": "#eab308", "sl": 30,
     },
 }
