@@ -411,6 +411,19 @@ button[data-baseweb="tab"][aria-selected="true"] {
 /* suppress Streamlit default header gap */
 div[data-testid="stVerticalBlock"] > div:first-child { margin-top: 0 !important; }
 
+/* ── hide Streamlit top toolbar / black bar ── */
+header[data-testid="stHeader"] {
+    background: transparent !important;
+    height: 0 !important;
+    min-height: 0 !important;
+}
+#MainMenu { visibility: hidden !important; }
+header { visibility: hidden !important; height: 0 !important; }
+footer { visibility: hidden !important; }
+[data-testid="stToolbar"] { display: none !important; }
+[data-testid="stDecoration"] { display: none !important; }
+.stApp > header { display: none !important; }
+
 /* ════════════════════════════════════════════
    MOBILE RESPONSIVE — max-width 768px
    ════════════════════════════════════════════ */
