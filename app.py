@@ -251,6 +251,20 @@ html, body, [class*="css"], .stApp {
 }
 
 /* ── mini metric inside pos-card ── */
+.mini-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-top: 14px;
+}
+.pos-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: .72rem;
+    color: #3a5070;
+}
 .mini-mc {
     background: rgba(255,255,255,0.03);
     border: 1px solid rgba(255,255,255,0.07);
@@ -396,6 +410,128 @@ button[data-baseweb="tab"][aria-selected="true"] {
 
 /* suppress Streamlit default header gap */
 div[data-testid="stVerticalBlock"] > div:first-child { margin-top: 0 !important; }
+
+/* ════════════════════════════════════════════
+   MOBILE RESPONSIVE — max-width 768px
+   ════════════════════════════════════════════ */
+@media (max-width: 768px) {
+
+    /* tighter page padding on mobile */
+    .block-container {
+        padding: 0.3rem 0.6rem 2rem !important;
+    }
+
+    /* header: stack vertically on mobile */
+    .app-header {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        padding: 16px 18px !important;
+        gap: 10px !important;
+        border-radius: 14px !important;
+    }
+    .hdr-right {
+        align-items: flex-start !important;
+        width: 100% !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+    .app-logo { font-size: 1.4rem !important; }
+    .app-sub  { font-size: .68rem !important; }
+    .hdr-clock { font-size: .72rem !important; }
+
+    /* metric cards: smaller values */
+    .mc {
+        padding: 14px 14px 12px !important;
+        border-radius: 14px !important;
+    }
+    .mc-value { font-size: 1.3rem !important; }
+    .mc-label { font-size: .62rem !important; }
+    .mc-icon  { font-size: 1.2rem !important; top: 12px !important; right: 12px !important; }
+
+    /* position card: 2-col mini grid on mobile */
+    .pos-card {
+        padding: 14px 14px !important;
+        border-radius: 12px !important;
+    }
+    .pos-header { flex-direction: column !important; align-items: flex-start !important; gap: 6px !important; }
+    .pos-coin   { font-size: .95rem !important; }
+
+    /* 5-col mini grid → 2 col on mobile */
+    .mini-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+
+    /* pos-footer: stack on mobile */
+    .pos-footer {
+        flex-direction: column !important;
+        gap: 4px !important;
+    }
+
+    /* strategy card */
+    .sc {
+        padding: 12px 14px !important;
+        border-radius: 12px !important;
+    }
+    .sc-title { font-size: .9rem !important; }
+    .sc-sub   { font-size: .68rem !important; }
+
+    /* pills strip: wrap */
+    .pill-strip { gap: 5px !important; }
+    .strat-pill { font-size: .62rem !important; padding: 3px 8px !important; }
+
+    /* section title */
+    .section-title { font-size: .9rem !important; }
+
+    /* login box */
+    .login-wrap {
+        margin: 4vh 1rem !important;
+        padding: 2rem 1.5rem !important;
+        border-radius: 18px !important;
+    }
+    .login-title { font-size: 1.7rem !important; }
+
+    /* mono numbers: slightly smaller */
+    .mono { font-size: .88rem !important; }
+
+    /* mini metric inside position card */
+    .mini-mc { padding: 8px 10px !important; }
+    .mini-mc-label { font-size: .58rem !important; }
+    .mini-mc-value { font-size: .82rem !important; }
+
+    /* SL bar labels: smaller */
+    .sl-bar-label { font-size: .6rem !important; }
+
+    /* heatmap tiles: a bit smaller */
+    .hm-tile { width: 26px !important; height: 26px !important; font-size: .38rem !important; }
+
+    /* Streamlit column gaps tighter */
+    [data-testid="column"] { padding-left: 4px !important; padding-right: 4px !important; }
+
+    /* tab text smaller */
+    button[data-baseweb="tab"] {
+        font-size: .74rem !important;
+        padding: 6px 8px !important;
+    }
+
+    /* Streamlit buttons */
+    .stButton > button {
+        font-size: .78rem !important;
+        padding: 6px 10px !important;
+    }
+
+    /* DataFrames: allow horizontal scroll */
+    .stDataFrame { overflow-x: auto !important; }
+    [data-testid="stDataFrame"] { overflow-x: auto !important; }
+}
+
+/* ── extra-small screens (phones < 400px) ── */
+@media (max-width: 400px) {
+    .app-logo { font-size: 1.2rem !important; }
+    .mc-value { font-size: 1.1rem !important; }
+    .block-container { padding: 0.2rem 0.4rem 2rem !important; }
+    button[data-baseweb="tab"] { font-size: .68rem !important; padding: 5px 6px !important; }
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -541,15 +677,14 @@ for _sk, _sm in STRAT_META.items():
 
 st.markdown(f"""
 <div class='app-header'>
-  <div>
+  <div style='flex:1;min-width:0;'>
     <div class='app-logo'>⚡ <span>Delta</span> Algo</div>
-    <div class='app-sub'>PAPER TRADING · BTC &amp; ETH · SHORT STRADDLE · 09:30 IST DAILY</div>
-    <div style='margin-top:12px;' class='pill-strip'>{_pill_html}</div>
+    <div class='app-sub'>PAPER TRADING · BTC &amp; ETH · SHORT STRADDLE</div>
+    <div style='margin-top:10px;' class='pill-strip'>{_pill_html}</div>
   </div>
   <div class='hdr-right'>
-    <span class='b b-live'><span class='pulse'>●</span>&nbsp;LIVE ON RENDER</span>
-    <span class='hdr-clock'>{now_ist.strftime('%d %b %Y  %I:%M:%S %p IST')}</span>
-    <span style='font-size:.7rem;color:#2d4a6a;'>Next real entry: 09:30 IST</span>
+    <span class='b b-live'><span class='pulse'>●</span>&nbsp;LIVE</span>
+    <span class='hdr-clock'>{now_ist.strftime('%d %b %Y')}<br>{now_ist.strftime('%I:%M %p IST')}</span>
   </div>
 </div>
 <div class='rainbow-bar'></div>
@@ -706,29 +841,29 @@ with tab_dash:
                     st.markdown(f"""
                     <div class='pos-card'>
                       <div class='pos-header'>
-                        <div>
+                        <div style='min-width:0;'>
                           <span class='pos-coin'>{coin_icon} {row.get('underlying','?')}</span>
-                          <span class='pos-strike'>Strike {row.get('strike','?')}</span>
-                          &nbsp;&nbsp;{status_badge}
+                          <span class='pos-strike'> · {row.get('strike','?')}</span>
+                          <br><span style='margin-top:4px;display:inline-block;'>{status_badge}</span>
                         </div>
-                        <div style='text-align:right;'>
-                          <div class='{pnl_cls} mono' style='font-size:1.3rem;font-weight:800;'>
+                        <div style='text-align:right;flex-shrink:0;margin-left:12px;'>
+                          <div class='{pnl_cls} mono' style='font-size:1.2rem;font-weight:800;white-space:nowrap;'>
                             {pnl_arr} {pnl_sgn}{pnl_v:.2f}
                           </div>
-                          <div class='pos-time'>P&amp;L · {row.get('_duration','-')}</div>
+                          <div class='pos-time'>{row.get('_duration','-')}</div>
                         </div>
                       </div>
 
                       <div class='sl-bar-label'>
                         <span>Entry {c_entry:.2f}</span>
-                        <span style='color:#94a3b8;'>{bar_width}% toward SL</span>
+                        <span style='color:#94a3b8;'>{bar_width}% to SL</span>
                         <span>SL {c_sl:.2f}</span>
                       </div>
                       <div class='sl-bar-wrap'>
                         <div class='sl-bar-fill' style='width:{bar_width}%;background:{bar_color};'></div>
                       </div>
 
-                      <div style='display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px;'>
+                      <div class='mini-grid'>
                         <div class='mini-mc'>
                           <div class='mini-mc-label'>CE Entry</div>
                           <div class='mini-mc-value c-green'>{row.get('ce_entry_price',0):.2f}</div>
@@ -750,9 +885,9 @@ with tab_dash:
                           <div class='mini-mc-value c-blue'>{c_now:.2f}</div>
                         </div>
                       </div>
-                      <div style='display:flex;gap:14px;margin-top:10px;font-size:.72rem;color:#3a5070;'>
-                        <span>⏱ Entry: {row.get('entry_time','-')}</span>
-                        <span>⌛ Expiry: {row.get('_exp_left','-')}</span>
+                      <div class='pos-footer'>
+                        <span>⏱ {row.get('entry_time','-')}</span>
+                        <span>⌛ {row.get('_exp_left','-')}</span>
                         <span>📉 Min: {float(row.get('min_combined') or 0):.2f}</span>
                       </div>
                       {exit_info}
