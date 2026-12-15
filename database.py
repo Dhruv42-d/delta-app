@@ -292,7 +292,7 @@ def init_db():
 
     # Wipe any test/old trades from previous strategy versions
     try:
-        cur.execute("DELETE FROM trades WHERE strategy IN ('MAIN_TSL10','SUB1_NOTSL','SUB2_GAP20')")
+        cur.execute("DELETE FROM trades WHERE strategy IN ('MAIN_TSL10','SUB1_NOTSL','SUB2_GAP20','SUB2_WEEKLY300')")
     except Exception:
         pass
     try:
@@ -317,14 +317,14 @@ def init_db():
     """)
 
     defaults = {
-        "selected_coins":        json.dumps(["BTC", "ETH"]),
-        "lots_per_leg":          "1",
-        "broker_connected":      "true",
-        "api_key":               "",
-        "api_secret":            "",
-        "strat_on_MAIN_TSL20":   "true",
-        "strat_on_SUB1_TSL10":   "true",
-        "strat_on_SUB2_WEEKLY300": "true",
+        "selected_coins":          json.dumps(["BTC", "ETH"]),
+        "lots_per_leg":            "1",
+        "broker_connected":        "true",
+        "api_key":                 "",
+        "api_secret":              "",
+        "strat_on_MAIN_TSL20":     "true",
+        "strat_on_SUB1_TSL10":     "true",
+        "strat_on_SUB2_WEEKLY":    "true",
     }
     for k, v in defaults.items():
         cur.execute(

@@ -512,17 +512,17 @@ def load_catalog():
 STRAT_META = {
     "MAIN_TSL20": {
         "title":  "Strategy 1 — 20% Fixed SL",
-        "sub":    "ATM · Nearest Expiry · Exit at Combined +20%",
+        "sub":    "ATM · Nearest Expiry · 09:30 IST Daily · Exit at Combined +20%",
         "icon":   "🎯", "color": "#3b82f6", "sl": 20,
     },
     "SUB1_TSL10": {
         "title":  "Strategy 2 — 10% Fixed SL",
-        "sub":    "ATM · Nearest Expiry · Exit at Combined +10%",
+        "sub":    "ATM · Nearest Expiry · 09:30 IST Daily · Exit at Combined +10%",
         "icon":   "⚡", "color": "#22c55e", "sl": 10,
     },
-    "SUB2_WEEKLY300": {
+    "SUB2_WEEKLY": {
         "title":  "Strategy 3 — Weekly Balanced",
-        "sub":    "ATM · Weekly Expiry · CE/PE gap ≤20% · Exit at Combined +30%",
+        "sub":    "ATM · Friday Expiry · Monday 11:00 IST · CE/PE gap ≤20% · Exit at Combined +30%",
         "icon":   "📅", "color": "#eab308", "sl": 30,
     },
 }
@@ -791,12 +791,12 @@ with tab_hist:
         st.info("No historical trades yet.")
     else:
         SDISPLAY = {
-            "ALL":             "All Strategies",
-            "MAIN_TSL20":      "Strategy 1 — 20% SL",
-            "SUB1_TSL10":      "Strategy 2 — 10% SL",
-            "SUB2_WEEKLY300":  "Strategy 3 — Weekly 300",
+            "ALL":           "All Strategies",
+            "MAIN_TSL20":    "Strategy 1 — 20% SL",
+            "SUB1_TSL10":    "Strategy 2 — 10% SL",
+            "SUB2_WEEKLY":   "Strategy 3 — Weekly",
         }
-        f1, f2, f3 = st.columns(3)
+        f1, f2, f3, f4 = st.columns(4)
         with f1:
             sf  = st.selectbox("Strategy", list(SDISPLAY.keys()), format_func=lambda k: SDISPLAY[k])
         with f2:
@@ -804,11 +804,28 @@ with tab_hist:
             df_f  = st.selectbox("Date", dates)
         with f3:
             sf2 = st.selectbox("Status", ["All", "OPEN", "CLOSED"])
+        with f4:
+            period_filter = st.selectbox("Period", ["All Time", "Today", "This Week", "Last 7 Days", "Last 30 Days"])
 
         view = df_all.copy()
         if sf   != "ALL":          view = view[view["strategy"]   == sf]
         if df_f != "All Dates":    view = view[view["trade_date"] == df_f]
         if sf2  != "All":          view = view[view["status"]     == sf2]
+
+        # Period filter
+        if period_filter != "All Time":
+            view["_dt"] = pd.to_datetime(view["trade_date"], errors="coerce")
+            today_dt = pd.Timestamp(now_ist.date())
+            if period_filter == "Today":
+                view = view[view["_dt"] == today_dt]
+            elif period_filter == "This Week":
+                week_start = today_dt - pd.Timedelta(days=today_dt.dayofweek)
+                view = view[view["_dt"] >= week_start]
+            elif period_filter == "Last 7 Days":
+                view = view[view["_dt"] >= today_dt - pd.Timedelta(days=7)]
+            elif period_filter == "Last 30 Days":
+                view = view[view["_dt"] >= today_dt - pd.Timedelta(days=30)]
+            view = view.drop(columns=["_dt"], errors="ignore")
 
         total_p = view["premium_pnl"].astype(float).sum() if not view.empty else 0.0
         pc = "#22c55e" if total_p >= 0 else "#ef4444"
@@ -1560,7 +1577,7 @@ with tab_cfg:
           <div class='mc-sub'>libSQL · Cloud-synced</div>
         </div>""", unsafe_allow_html=True)
         si3.markdown("""<div class='mc' style='--accent:#eab308;'>
-          <div class='mc-icon'>🌐</div>
+          <div class='mc-icon'>☁️</div>
           <div class='mc-label'>Keep-Alive</div>
           <div class='mc-value c-yellow' style='font-size:1rem;'>Cloudflare</div>
           <div class='mc-sub'>Pings /health every minute</div>

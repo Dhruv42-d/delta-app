@@ -48,6 +48,7 @@ from database import init_db, get_setting, set_setting
 from algo_engine import (
     start_background_engine,
     execute_930_entry,
+    execute_weekly_entry,
     monitor_open_positions,
     daily_summary,
 )
@@ -59,7 +60,7 @@ WORKER_SECRET = os.environ.get("WORKER_SECRET", "").strip()
 def _strategies_status():
     return {
         code: get_setting(f"strat_on_{code}", "true")
-        for code in ("MAIN_TSL20", "SUB1_TSL10", "SUB2_WEEKLY300")
+        for code in ("MAIN_TSL20", "SUB1_TSL10", "SUB2_WEEKLY")
     }
 
 
@@ -167,7 +168,7 @@ def main():
     # One-time fix for the v1 shipped DB (all 3 strategies OFF).
     # Only runs when you explicitly set STRATEGIES_ON=true in Render.
     if os.environ.get("STRATEGIES_ON", "").lower() == "true":
-        for code in ("MAIN_TSL20", "SUB1_TSL10", "SUB2_WEEKLY300"):
+        for code in ("MAIN_TSL20", "SUB1_TSL10", "SUB2_WEEKLY"):
             set_setting(f"strat_on_{code}", "true")
         print("[Worker] STRATEGIES_ON=true — all 3 strategies turned ON")
 
